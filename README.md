@@ -1,6 +1,6 @@
 # AeroFold control code
 
-Code for a laundry-folding machine: the full robot in `AeroFold/`, and a simpler tabletop folding board in `FoldingBoard/`. The code was written with Claude, an AI assistant. It passes its simulated tests but has not been proven on a finished machine.
+Code for a laundry-folding machine: the full robot in `AeroFold/`, and a simpler tabletop folding board in `FoldingBoard/`. The code passes its simulated tests but has not been proven on a finished machine.
 
 `AeroFold/AeroFold.ino` is the program. Open it in the Arduino IDE, choose the "ESP32 Dev Module" board, and install the library **SparkFun VL53L5CX Arduino Library**. It needs the "esp32" boards package, version 3.0 or newer.
 
