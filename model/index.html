@@ -1,0 +1,893 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Laundry Robot Fold-Away Model (hardware update)</title>
+<meta name="claude:search" content="Interactive 3D model of the AeroFold laundry-folding robot, revised to match its control code. Drag to orbit, fold and unfold the machine with a slider, lower the iron, and see seven numbered hardware changes, including a raised bed, full-size servos and a longer Z column.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one engineering sheet. A large 3D viewport with its scrub bar, then the fold sequence beside the sizes and the tray packing map. */
+:root {
+  --bg: #eef1f0;
+  --surface: #ffffff;
+  --ink: #172024;
+  --muted: #56646a;
+  --line: #d3dad9;
+  --accent: #0d7f76;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcefec;
+  --hot: #c8571f;
+  --stage: #e2e7e5;
+  --grid-major: #b4bfbd;
+  --grid-minor: #ccd4d2;
+  --strip-a: #dfe6ea;
+  --strip-b: #efe6d6;
+  --strip-c: #d6e9e6;
+  --strip-d: #cfd5da;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1517; --surface: #161e21; --ink: #e4ebec; --muted: #93a3a8; --line: #28343a;
+    --accent: #3cb5aa; --accent-ink: #062320; --accent-soft: #15302d; --hot: #ef7a40;
+    --stage: #0b1113; --grid-major: #2b393e; --grid-minor: #1a2427;
+    --strip-a: #233038; --strip-b: #3a3326; --strip-c: #1d3532; --strip-d: #2c343b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1517; --surface: #161e21; --ink: #e4ebec; --muted: #93a3a8; --line: #28343a;
+  --accent: #3cb5aa; --accent-ink: #062320; --accent-soft: #15302d; --hot: #ef7a40;
+  --stage: #0b1113; --grid-major: #2b393e; --grid-minor: #1a2427;
+  --strip-a: #233038; --strip-b: #3a3326; --strip-c: #1d3532; --strip-d: #2c343b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 48px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin: 0 0 6px; }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4.2vw, 44px); line-height: 1.05; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+.lede { margin: 10px 0 0; color: var(--muted); max-width: 68ch; }
+h2 { font-family: var(--f-display); font-weight: 600; font-size: 20px; margin: 0 0 12px; letter-spacing: 0.005em; }
+
+.stage { position: relative; width: 100%; aspect-ratio: 16 / 9.4; max-height: 74vh; min-height: 320px; background: var(--stage); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; touch-action: none; }
+.stage canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.labels { position: absolute; inset: 0; pointer-events: none; }
+.dim { position: absolute; left: 0; top: 0; font-family: var(--f-mono); font-size: 12px; font-weight: 500; color: var(--accent); background: var(--stage); padding: 1px 5px; border-radius: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; transition: opacity .2s; }
+.dim.mark { background: var(--hot); color: #fff; border-radius: 10px; min-width: 20px; text-align: center; }
+.dim.soft { color: var(--muted); }
+.hud { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; pointer-events: none; }
+.chip { font-family: var(--f-mono); font-size: 12px; background: var(--accent); color: var(--accent-ink); padding: 3px 8px; border-radius: 3px; font-variant-numeric: tabular-nums; }
+.hud-name { font-family: var(--f-display); font-weight: 600; font-size: 17px; background: color-mix(in srgb, var(--stage) 82%, transparent); padding: 1px 6px; border-radius: 3px; }
+.hint { position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: var(--muted); pointer-events: none; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
+button { font: inherit; }
+.primary { display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 4px; padding: 9px 16px; font-weight: 600; cursor: pointer; min-width: 112px; justify-content: center; }
+.primary:hover { filter: brightness(1.06); }
+.primary svg { width: 14px; height: 14px; fill: currentColor; }
+.scrub { flex: 1 1 280px; min-width: 0; display: grid; gap: 2px; }
+.scrub input { width: 100%; accent-color: var(--accent); }
+.ends { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--surface); }
+.seg button { background: transparent; color: var(--ink); border: 0; padding: 8px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tog { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; user-select: none; }
+.tog input { accent-color: var(--accent); width: 16px; height: 16px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; margin-top: 10px; }
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.steps button { width: 100%; text-align: left; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px 10px; background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 8px 10px; color: var(--ink); cursor: pointer; }
+.steps button:hover { border-color: var(--line); }
+.steps .n { grid-row: span 2; font-family: var(--f-mono); font-size: 13px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.steps .st { font-weight: 600; }
+.steps .sd { color: var(--muted); font-size: 14px; }
+.steps li.done .n { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.steps li.now button { background: var(--surface); border-color: var(--line); }
+.steps li.now .n { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+.specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; margin: 0 0 22px; }
+.specs div { background: var(--surface); padding: 10px 12px; }
+.specs dt { font-family: var(--f-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.specs dd { margin: 2px 0 0; font-family: var(--f-display); font-weight: 600; font-size: 20px; font-variant-numeric: tabular-nums; }
+.specs dd small { font-family: var(--f-body); font-weight: 400; font-size: 13px; color: var(--muted); display: block; }
+.map { width: 100%; height: auto; display: block; margin-bottom: 10px; }
+.map text { font-family: var(--f-body); fill: var(--ink); }
+.map .lab { font-weight: 600; font-size: 15px; }
+.map .sub { font-size: 12.5px; fill: var(--muted); }
+.map .ax { font-family: var(--f-mono); font-size: 12px; fill: var(--muted); }
+.note { color: var(--muted); font-size: 13.5px; margin: 12px 0 0; max-width: 68ch; }
+.chg ol { margin: 0; padding-left: 1.4em; display: grid; gap: 10px; max-width: 76ch; }
+.chg li::marker { color: var(--hot); font-weight: 600; }
+@media (max-width: 560px) {
+  .stage { aspect-ratio: 4 / 3.6; }
+  .hud-name { font-size: 15px; }
+  .hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .dim { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Laundry robot v2 · fold-away model · hardware update</p>
+    <h1 id="h1">Packed, it's a 64 × 25 × 9.5 cm slab</h1>
+    <p class="lede">The gantry folds into its own base tray and the folded bed closes on top as the lid, with the bed base strapped over it. Drag to orbit, scroll or pinch to zoom, and press Fold to watch it pack away. The numbers mark the seven hardware changes that the control code needs.</p>
+  </header>
+
+  <section class="stage" id="stage" aria-label="3D model of the laundry robot">
+    <canvas id="c"></canvas>
+    <div class="labels" id="labels"></div>
+    <div class="hud"><span class="chip" id="chip">Packed</span><span class="hud-name" id="hudName">Closed and latched</span></div>
+    <div class="hint">Drag to orbit · scroll to zoom</div>
+  </section>
+
+  <div class="controls">
+    <button class="primary" id="play" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path id="playIcon" d="M2 1 L9 5 L2 9 Z"/></svg><span id="playText">Unfold</span></button>
+    <label class="scrub" for="t"><span class="sr">Fold progress</span>
+      <input type="range" id="t" min="0" max="1000" value="1000">
+      <span class="ends"><span>Set up</span><span>Packed</span></span>
+    </label>
+    <div class="seg" role="group" aria-label="Jump to">
+      <button type="button" id="goSetup" aria-pressed="false">Set up</button>
+      <button type="button" id="goPacked" aria-pressed="true">Packed</button>
+    </div>
+    <label class="tog" for="inside"><input type="checkbox" id="inside"> See inside</label>
+    <label class="tog" for="ironBox"><input type="checkbox" id="ironBox"> Lower iron</label>
+    <label class="tog" for="marks"><input type="checkbox" id="marks" checked> Changes</label>
+    <label class="tog" for="macs"><input type="checkbox" id="macs" checked> MacBooks</label>
+  </div>
+
+  <div class="cols">
+    <section>
+      <h2>How it packs away</h2>
+      <ol class="steps" id="steps"></ol>
+    </section>
+    <section>
+      <h2>Sizes</h2>
+      <dl class="specs">
+        <div><dt>Set up</dt><dd id="dSetup">97 × 67 × 59 cm<small>depth × width × height</small></dd></div>
+        <div><dt>Packed</dt><dd id="dPacked">64 × 25 × 9.5 cm<small>length × depth × height</small></dd></div>
+        <div><dt>Packed volume</dt><dd id="dVol">15.2 L<small>power supply packs separately</small></dd></div>
+        <div><dt>Two MacBook Pro 14</dt><dd>62.6 × 22.1 cm<small>side by side, each 1.55 cm thick</small></dd></div>
+      </dl>
+      <h2>What goes where in the tray</h2>
+      <svg class="map" viewBox="0 0 660 300" role="img" aria-label="Top view of the base tray with its four packing zones">
+        <rect x="10" y="22" width="640" height="250" rx="4" fill="none" stroke="var(--muted)" stroke-width="2"/>
+        <rect x="16" y="28" width="494" height="120" fill="var(--strip-a)" stroke="var(--line)"/>
+        <text class="lab" x="263" y="82" text-anchor="middle">Side frames</text>
+        <text class="sub" x="263" y="102" text-anchor="middle">both Y rails folded, legs and motors on · 12 cm</text>
+        <rect x="512" y="28" width="132" height="120" fill="var(--strip-b)" stroke="var(--line)"/>
+        <text class="lab" x="578" y="74" text-anchor="middle">End pocket</text>
+        <text class="sub" x="578" y="94" text-anchor="middle">row servos, poles,</text>
+        <text class="sub" x="578" y="110" text-anchor="middle">laundry tray, iron</text>
+        <rect x="16" y="148" width="628" height="70" fill="var(--strip-c)" stroke="var(--line)"/>
+        <text class="lab" x="330" y="178" text-anchor="middle">Gantry</text>
+        <text class="sub" x="330" y="198" text-anchor="middle">X beam, carriage, Z column with claw head · 7 cm</text>
+        <rect x="16" y="218" width="628" height="48" fill="var(--strip-d)" stroke="var(--line)"/>
+        <text class="lab" x="330" y="240" text-anchor="middle">Electronics bay (fixed)</text>
+        <text class="sub" x="330" y="258" text-anchor="middle">SKR Pico, ESP32, converters · 4.8 cm</text>
+        <text class="ax" x="10" y="15">BACK</text>
+        <text class="ax" x="650" y="292" text-anchor="end">FRONT · BED SIDE</text>
+        <text class="ax" x="330" y="292" text-anchor="middle">64 cm</text>
+      </svg>
+      <p class="note">Concept model at nominal sizes; the packing still needs checking in CAD. The lid is the folded bed: three layers, about 2 cm. Servos and power supply are drawn at their real sizes; servo arms, guides and brackets are simplified.</p>
+    </section>
+  </div>
+  <section class="chg">
+    <h2>What changed, and why the code needs it</h2>
+    <ol>
+      <li><b>Iron on a longer arm.</b> Lowered, its face now sits 1 cm below the claw tips. Before, it stopped about 3 cm above them, so the claw hit the bed first. Tick “Lower iron” to see it.</li>
+      <li><b>Full-size bed servos.</b> No slim servo we found turns far enough. The two row servos clip on beside the bed. The two side-flap servos lie under the flaps and turn them about 135°; the cloth drops the rest of the way and the claw presses the creases. Tick “See inside” to see them.</li>
+      <li><b>Lower bin wall beside the bed.</b> 17 cm instead of 20, so the folded garment clears it. A divider now separates folded from unfolded laundry.</li>
+      <li><b>Laundry tray inside the frame.</b> It replaces the output sling, because the claw reaches only 5 to 7 cm past the bed. Finished garments go in the bin.</li>
+      <li><b>Switches and a sensor.</b> Three red homing switches, a green Start button beside the E-stop, and a yellow temperature sensor on the iron.</li>
+      <li><b>Longer Z column.</b> 36 cm instead of 30. At bed height, the shorter one was held by only 3 mm of its carriage.</li>
+      <li><b>Raised bed.</b> Two rails lift it 2.5 cm to make room for the servos. The laundry tray is raised to match.</li>
+    </ol>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  const stageEl = document.getElementById("stage");
+  const canvas = document.getElementById("c");
+  const labelsEl = document.getElementById("labels");
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  if (!window.THREE) {
+    stageEl.insertAdjacentHTML("beforeend", '<p style="position:absolute;inset:auto 16px 16px 16px;color:var(--muted)">The 3D viewer could not load. Reload the page to try again.</p>');
+    return;
+  }
+
+  // ---------- renderer, scene, lights
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, 1.6, 1, 2000);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa3a8, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.95);
+  sun.position.set(95, 160, 120);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 10, far: 500 });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  sun.target.position.set(33, 0, 45);
+  scene.add(sun, sun.target);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.3);
+  fill.position.set(-80, 60, -40);
+  scene.add(fill);
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.ShadowMaterial({ opacity: 0.16 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  let grid = null;
+  function makeGrid() {
+    if (grid) scene.remove(grid);
+    grid = new THREE.GridHelper(320, 32, new THREE.Color(css("--grid-major")), new THREE.Color(css("--grid-minor")));
+    grid.position.set(33, 0.01, 45);
+    scene.add(grid);
+  }
+
+  // ---------- materials
+  const S = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6, metalness: 0.05 }, o || {}));
+  const M = {
+    alu: S(0xc3c8ce, { metalness: 0.55, roughness: 0.38 }),
+    aluDark: S(0x8b929a, { metalness: 0.5, roughness: 0.45 }),
+    slot: S(0x4b525a, { roughness: 0.7 }),
+    motor: S(0x1f2226, { roughness: 0.5, metalness: 0.2 }),
+    cap: S(0xa7adb4, { metalness: 0.6, roughness: 0.35 }),
+    ply: S(0xd8c09a, { roughness: 0.85 }),
+    trayWall: S(0xd2b98f, { roughness: 0.85 }),
+    core: S(0xcfb48a, { roughness: 0.85 }),
+    skinMid: S(0xbfa173, { roughness: 0.5 }),
+    skinSide: S(0xcbb187, { roughness: 0.5 }),
+    hinge: S(0x9aa1a9, { metalness: 0.6, roughness: 0.35 }),
+    dark: S(0x353b42, { roughness: 0.7 }),
+    servo: S(0x1a1c1f, { roughness: 0.55 }),
+    fabric: S(0x7d96ad, { roughness: 1, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
+    pole: S(0xdde2e7, { metalness: 0.5, roughness: 0.35 }),
+    head: S(0x12897f, { roughness: 0.45 }),
+    silicone: S(0x86d6cc, { roughness: 0.9 }),
+    heater: S(0xc75f2c, { roughness: 0.6, emissive: 0x3a1000 }),
+    brick: S(0x26292d, { roughness: 0.6 }),
+    red: S(0xc8312b, { roughness: 0.4 }),
+    yellow: S(0xe3b63b, { roughness: 0.5 }),
+    pcb: S(0x2f7d4b, { roughness: 0.6 }),
+    led: S(0x39d27c, { emissive: 0x39d27c, emissiveIntensity: 0.8 }),
+    lens: S(0x1d3b6b, { roughness: 0.2, metalness: 0.3 }),
+    mac: S(0x9ea6ae, { metalness: 0.6, roughness: 0.32, transparent: true, opacity: 0.55 }),
+    shirtA: S(0x4f78a3, { roughness: 1 }),
+    shirtB: S(0xd9b44a, { roughness: 1 }),
+    c1: S(0xb8604f, { roughness: 1 }), c2: S(0xd9b44a, { roughness: 1 }), c3: S(0x5f8566, { roughness: 1 }), c4: S(0x7c6aa6, { roughness: 1 })
+  };
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0x252c31, transparent: true, opacity: 0.26 });
+
+  // ---------- builders (all coordinates in cm; x = width, y = up, z = depth from the back of the tray)
+  const model = new THREE.Group();
+  scene.add(model);
+  const units = {};
+  function unit(name) {
+    const g = new THREE.Group();
+    g.matrixAutoUpdate = false;
+    g.name = name;
+    model.add(g);
+    units[name] = g;
+    return g;
+  }
+  function box(parent, w, h, d, mat, x0, y0, z0, opt) {
+    opt = opt || {};
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x0 + w / 2, y0 + h / 2, z0 + d / 2);
+    m.castShadow = opt.shadow !== false;
+    m.receiveShadow = opt.shadow !== false;
+    if (opt.edges !== false) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
+    parent.add(m);
+    return m;
+  }
+  function cyl(parent, r, len, axis, mat, cx, cy, cz, opt) {
+    opt = opt || {};
+    const geo = new THREE.CylinderGeometry(r, r, len, opt.seg || 18);
+    const m = new THREE.Mesh(geo, mat);
+    if (axis === "x") m.rotation.z = Math.PI / 2;
+    if (axis === "z") m.rotation.x = Math.PI / 2;
+    m.position.set(cx, cy, cz);
+    m.castShadow = true; m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  }
+  // 2020 V-slot extrusion with a dark slot down each long face
+  function extr(parent, axis, len, x0, y0, z0, mat) {
+    const size = { x: 2, y: 2, z: 2 }; size[axis] = len;
+    const bar = box(parent, size.x, size.y, size.z, mat || M.alu, x0, y0, z0);
+    const others = ["x", "y", "z"].filter((a) => a !== axis);
+    for (const a of others) {
+      const b = others.find((q) => q !== a);
+      for (const side of [0, 1]) {
+        const sz = {}; const pos = { x: x0, y: y0, z: z0 };
+        sz[axis] = len; sz[a] = 0.06; sz[b] = 0.55;
+        pos[a] = side ? pos[a] + 2 - 0.03 : pos[a] - 0.03;
+        pos[b] = pos[b] + 1 - 0.275;
+        box(parent, sz.x, sz.y, sz.z, M.slot, pos.x, pos.y, pos.z, { edges: false, shadow: false });
+      }
+    }
+    return bar;
+  }
+  // stepper motor: black body with silver end plates on the two faces across its thinnest axis
+  function motor(parent, w, h, d, x0, y0, z0) {
+    box(parent, w, h, d, M.motor, x0, y0, z0);
+    const t = Math.min(w, h, d);
+    const c = 0.25;
+    if (t === w) { box(parent, c, h, d, M.cap, x0 - 0.01, y0, z0, { edges: false }); box(parent, c, h, d, M.cap, x0 + w - c + 0.01, y0, z0, { edges: false }); }
+    else if (t === h) { box(parent, w, c, d, M.cap, x0, y0 - 0.01, z0, { edges: false }); box(parent, w, c, d, M.cap, x0, y0 + h - c + 0.01, z0, { edges: false }); }
+    else { box(parent, w, h, c, M.cap, x0, y0, z0 - 0.01, { edges: false }); box(parent, w, h, c, M.cap, x0, y0, z0 + d - c + 0.01, { edges: false }); }
+  }
+
+  // ---------- static base tray + electronics bay
+  const tray = new THREE.Group(); model.add(tray);
+  const shell = new THREE.Group(); tray.add(shell);
+  box(shell, 64, 0.6, 25, M.ply, 1, 0, 0);
+  box(shell, 64, 5, 0.6, M.trayWall, 1, 0, 0);
+  box(shell, 64, 5, 0.6, M.trayWall, 1, 0, 24.4);
+  box(shell, 0.6, 5, 23.8, M.trayWall, 1, 0, 0.6);
+  box(shell, 0.6, 5, 23.8, M.trayWall, 64.4, 0, 0.6);
+  box(tray, 12, 1.1, 0.3, M.dark, 27, 2, -0.3);                         // folding handle
+  for (const lx of [11, 53]) box(tray, 2.4, 1.3, 0.45, M.hinge, lx, 3.3, 25);  // lid latches
+  box(tray, 0.2, 3, 3, M.yellow, 65, 1.1, 5.5);                          // E-stop
+  cyl(tray, 1.05, 0.6, "x", M.red, 65.5, 2.6, 7);
+  cyl(tray, 0.45, 0.5, "x", M.dark, 65.25, 2.4, 13);                     // DC jack
+  box(tray, 0.2, 2.4, 2.4, M.motor, 65, 1.4, 15.8);                      // CHANGE 5: Start button
+  cyl(tray, 0.8, 0.4, "x", M.led, 65.4, 2.6, 17);
+  box(tray, 62.8, 3.6, 4.8, M.dark, 1.6, 0.6, 19.6);                     // electronics bay cover
+  for (let i = 0; i < 8; i++) box(tray, 0.3, 0.06, 3.2, M.motor, 40 + i * 1.1, 4.2, 20.4, { edges: false, shadow: false });
+  box(tray, 0.6, 0.2, 0.6, M.led, 58, 4.2, 21.5, { edges: false });
+
+  // ---------- bin: clothes, fabric wall, poles
+  const clothes = unit("clothes");
+  [[19, 2.9, 91.7, M.c1], [31, 2.9, 91.7, M.c2], [25, 6, 91.7, M.c3], [43, 2.9, 91.7, M.c4], [37, 6, 91.7, M.c1]].forEach(([x, y, z, m]) => {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(5, 22, 14), m);
+    s.scale.set(1.5, 0.55, 0.84); s.position.set(x, y + 2.5, z); s.castShadow = true; s.receiveShadow = true;
+    clothes.add(s);
+  });
+  const bin = unit("bin");
+  box(bin, 62.6, 15, 0.08, M.fabric, 1.7, 5, 0.7, { shadow: false });
+  // CHANGE 3: bed-side wall is 17 cm high instead of 20, so the carried packet clears it
+  const BIN_FRONT = 12;
+  box(bin, 62.6, BIN_FRONT, 0.08, M.fabric, 1.7, 5, 24.22, { shadow: false });
+  function panel4(parent, p) {                                                   // flat four-cornered fabric panel
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute([].concat(p[0], p[1], p[2], p[0], p[2], p[3]), 3));
+    g.computeVertexNormals();
+    parent.add(new THREE.Mesh(g, M.fabric));
+    parent.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(p.map((q) => new THREE.Vector3(...q))), edgeMat));
+  }
+  for (const x of [1.74, 64.26]) panel4(bin, [[x, 5, 0.7], [x, 20, 0.7], [x, 5 + BIN_FRONT, 24.3], [x, 5, 24.3]]);
+  box(bin, 0.08, BIN_FRONT, 23.5, M.fabric, 33, 5, 0.7, { shadow: false });      // folded | unfolded divider
+  const polePos = [[2.3, 1.3], [63.7, 1.3], [2.3, 23.7], [63.7, 23.7]];
+  polePos.forEach(([x, z], i) => { const u = unit("pole" + i), h = z > 12 ? BIN_FRONT : 15; cyl(u, 0.35, h, "y", M.pole, x, 5 + h / 2, z); });
+
+  // ---------- power brick (on the table) + its cable
+  const brick = unit("brick");
+  box(brick, 17.5, 3.5, 7.2, M.brick, 70, 0, 3);
+  box(brick, 0.5, 0.15, 0.5, M.led, 78, 3.5, 6.5, { edges: false });
+  const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+    new THREE.Vector3(70, 1.6, 6.5), new THREE.Vector3(68.2, 0.35, 8.5), new THREE.Vector3(66.6, 0.35, 11.5), new THREE.Vector3(65.5, 2.4, 13)
+  ]), 24, 0.22, 8), M.motor);
+  cable.castShadow = true;
+  model.add(cable);
+
+  // ---------- bed: three rows of three panels (flatten + iron + fold surface)
+  const ROWS = [25, 45.67, 66.33, 87], COLS = [3, 23, 43, 63];
+  const LIFT = 2.5;                                                              // bed stands this far off the table
+  const rowU = [unit("row1"), unit("row2"), unit("row3")];
+  const bedSkins = [];
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      const x0 = COLS[c] + 0.05, z0 = ROWS[r] + 0.05, w = 19.9, d = ROWS[r + 1] - ROWS[r] - 0.1;
+      // A side flap has a 3.5 x 1.4 cm slot at its hinge edge, so the servo arm can pass
+      const n0 = c === 0 ? 55.7 : 54.9, nx = c === 0 ? x0 : x0 + 3.5;
+      const parts = r === 1 && c !== 1
+        ? [[x0, z0, w, n0 - z0], [nx, n0, w - 3.5, 1.4], [x0, n0 + 1.4, w, z0 + d - n0 - 1.4]]
+        : [[x0, z0, w, d]];
+      for (const [px, pz, pw, pd] of parts) {
+        box(rowU[r], pw, 0.45, pd, M.core, px, LIFT, pz, { edges: parts.length === 1 });
+        bedSkins.push(box(rowU[r], pw, 0.2, pd, c === 1 ? M.skinMid : M.skinSide, px, LIFT + 0.45, pz, { edges: false }));
+      }
+    }
+    for (const hx of [23, 43]) cyl(rowU[r], 0.2, ROWS[r + 1] - ROWS[r] - 0.4, "z", M.hinge, hx, LIFT + 0.45, (ROWS[r] + ROWS[r + 1]) / 2);
+  }
+  cyl(rowU[0], 0.22, 60, "x", M.hinge, 33, LIFT + 0.45, 45.67);
+  cyl(rowU[1], 0.22, 60, "x", M.hinge, 33, LIFT + 0.45, 66.33);
+  // CHANGE 2: full-size servos (4 x 2 x 4 cm). Row servos clip on beside the bed, in line with their hinges
+  const rowServo = [45.67, 66.33].map((hz, i) => {
+    const u = unit("rowServo" + i);
+    box(u, 4.05, 2, 4, M.servo, -1.2, 2, hz - 1);
+    return u;
+  });
+  // The side-flap servos lie under the flaps, on the bed base. Each arm ends in a pin that
+  // slides in a guide under its flap, and turns the flap about 135 degrees
+  const base = unit("base");
+  box(base, 54, 0.35, 20.3, M.ply, 6, 0, 45.85);
+  for (const [px, pz] of [[23.5, 45.85], [41, 45.85], [23.5, 64.65], [41, 64.65]]) box(base, 1.5, 2.1, 1.5, M.ply, px, 0.35, pz);
+  for (const [ax, side, sz, az, gz] of [[20, -1, 52, 56.1, 56.75], [46, 1, 55.95, 55.3, 54.65]]) {
+    box(base, 4, 2, 4.05, M.servo, side < 0 ? ax - 3 : ax - 1, 0.35, sz);
+    const arm = box(base, 7.4, 0.7, 0.6, M.alu, ax + side * 3.5 - 3.7, 1.3, az);  // servo arm, 7 cm to its pin
+    arm.rotation.z = side * 0.0858;
+    box(rowU[1], 7.2, 0.9, 0.6, M.red, side < 0 ? 12.7 : 46.1, 1.6, gz);          // slotted guide on the flap
+  }
+  // CHANGE 7: two rails hold the bed 2.5 cm off the table
+  const bedRail = [4, 60.1].map((x, i) => {
+    const u = unit("bedRail" + i);
+    box(u, 1.9, LIFT, 62, M.aluDark, x, 0, 25);
+    return u;
+  });
+
+  // a T-shirt lying on the bed
+  const shirtFlat = unit("shirtFlat");
+  {
+    const s = new THREE.Shape();
+    s.moveTo(-6, 0); s.lineTo(-17, -2); s.lineTo(-27, -10); s.lineTo(-23, -18); s.lineTo(-17, -14.5); s.lineTo(-17, -47);
+    s.lineTo(17, -47); s.lineTo(17, -14.5); s.lineTo(23, -18); s.lineTo(27, -10); s.lineTo(17, -2); s.lineTo(6, 0);
+    s.quadraticCurveTo(0, -5.5, -6, 0);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: false });
+    const m = new THREE.Mesh(g, M.shirtA);
+    m.rotation.x = -Math.PI / 2; m.position.set(33, LIFT + 0.66, 31); m.castShadow = true; m.receiveShadow = true;
+    shirtFlat.add(m);
+  }
+
+  // CHANGE 4: laundry tray between the front legs, within the claw's reach, open on the bed side
+  const pileTray = unit("pileTray");
+  box(pileTray, 44, 0.08, 9, M.fabric, 11, 2.55, 88, { shadow: false });
+  box(pileTray, 44, 10, 0.08, M.fabric, 11, 2.55, 96.9, { shadow: false });
+  for (const x of [11, 55]) panel4(pileTray, [[x, 2.55, 88], [x, 4.5, 88], [x, 12.55, 96.9], [x, 2.55, 96.9]]);
+  const cords = new THREE.Group(); model.add(cords);
+  {
+    const lm = new THREE.LineBasicMaterial({ color: 0x3d454c });
+    for (const p of [[11, 12.5, 96.9, 2, 17, 96], [55, 12.5, 96.9, 64, 17, 96]]) cords.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(p[0], p[1], p[2]), new THREE.Vector3(p[3], p[4], p[5])]), lm));
+  }
+  // finished packets (folded in half by the claw) stacked in the folded side of the bin
+  const shirtOut = unit("shirtOut");
+  box(shirtOut, 20, 2.4, 10.3, M.shirtA, 7, 5.05, 12.8);
+  box(shirtOut, 20, 2.4, 10.3, M.shirtB, 7, 7.5, 12.8);
+
+  // ---------- frame: two Y rails (fold at the middle), four fold-down legs
+  function side(tag, xr, inner, outerSign) {
+    const back = unit("railB" + tag), front = unit("railF" + tag), legB = unit("legB" + tag), legF = unit("legF" + tag);
+    extr(back, "z", 48.2, xr, 37, 0);
+    extr(front, "z", 48.8, xr, 37, 48.2);
+    box(back, 0.6, 0.15, 48.2, M.motor, xr + 0.7, 39, 0, { edges: false });    // GT2 belt, back half
+    box(front, 0.6, 0.15, 48.8, M.motor, xr + 0.7, 39, 48.2, { edges: false }); // GT2 belt, front half
+    box(back, 2.4, 2.4, 1.2, M.dark, xr - 0.2, 36.8, 47.6);                      // mid-rail fold hinge
+    const ix = inner > xr ? xr + 2 : xr - 0.2;                                    // inner face
+    box(back, 0.2, 1.6, 4, M.hinge, ix, 37.2, 46.2);                              // splice plate
+    motor(back, 2, 4.2, 4.2, inner > xr ? xr + 2 : xr - 2, 35, 0.3);             // Y motor (pancake), inner side
+    box(back, 1, 3.5, 8, M.aluDark, inner > xr ? xr + 2 : xr - 1, 35.5, 36);      // Y carriage
+    for (const [u, z0] of [[legB, 0], [legF, 95]]) {
+      box(u, 2, 0.5, 2, M.motor, xr, 0, z0);                                     // rubber foot
+      extr(u, "y", 34.5, xr, 0.5, z0);
+      box(u, 2.2, 2, 2, M.dark, xr - 0.1, 35, z0);                       // leg hinge
+    }
+    return [back, front, legB, legF];
+  }
+  side("L", 0, 3);
+  box(units.railBL, 0.7, 1.2, 1.3, M.red, 3, 36.8, 36.1);                        // Y switch, rides on the left Y carriage
+  box(units.railBL, 0.5, 0.5, 0.3, M.hinge, 3.1, 37.1, 35.8, { edges: false });  // its lever meets the Y motor at the bin end
+  side("R", 64, 63);
+
+  // ---------- gantry: X beam, X carriage, Z column with claw head, iron
+  const beam = unit("beam");
+  const beamBar = extr(beam, "x", 60, 3, 37, 39);
+  box(beam, 60, 0.15, 0.6, M.motor, 3, 39, 39.7, { edges: false });
+  motor(beam, 4.2, 2, 4.2, 56, 39, 39);                                          // X motor on top
+  // CHANGE 5: homing switches. X on the beam's left end, Z on the tool head, Y on the left Y carriage
+  box(beam, 1.4, 0.6, 0.7, M.red, 3, 39, 40.35);
+  const xcar = unit("xcar");
+  box(xcar, 8, 3.6, 1.4, M.aluDark, 29, 37, 41);
+  for (const wx of [30.2, 35.8]) cyl(xcar, 0.8, 0.5, "z", M.motor, wx, 40.9, 41.7, { seg: 14 });
+  const zAssy = unit("zAssy");
+  extr(zAssy, "y", 36, 32, 18, 43);                                            // CHANGE 6: 36 cm, so it stays in its carriage at bed height
+  box(zAssy, 0.8, 1.15, 0.7, M.red, 34.1, 18, 41.7);                              // Z switch, meets the X carriage at the top
+  cyl(zAssy, 0.35, 35, "y", M.cap, 31.4, 36, 44.6, { seg: 10 });                 // lead screw
+  motor(zAssy, 4.2, 4.8, 4.2, 30.9, 54, 41.9);                                   // Z motor
+  const headMesh = box(zAssy, 4, 3.5, 5, M.head, 31, 14.5, 41.5);               // tool head (houses claw servo + iron servo)
+  box(zAssy, 0.7, 3, 1.6, M.dark, 31.6, 11.5, 43.2);                            // claw fingers
+  box(zAssy, 0.7, 3, 1.6, M.dark, 33.7, 11.5, 43.2);
+  box(zAssy, 0.9, 0.9, 1.8, M.silicone, 31.5, 11.3, 43.1, { edges: false });   // silicone tips
+  box(zAssy, 0.9, 0.9, 1.8, M.silicone, 33.6, 11.3, 43.1, { edges: false });
+  box(zAssy, 0.8, 1, 1.6, M.motor, 34.1, 13.5, 41.9);                           // camera
+  box(zAssy, 0.5, 0.05, 0.5, M.lens, 34.25, 13.44, 42.4, { edges: false });
+  box(zAssy, 1.2, 0.15, 1.2, M.pcb, 31.1, 14.35, 45, { edges: false });        // 8x8 ToF sensor
+  // CHANGE 1: the plate sits on an arm, 4.7 cm out from the pivot, so that when it swings
+  // down its face is 1 cm below the claw tips. Offset 2 cm forward to clear the X motor.
+  const ironArm = unit("ironArm");
+  const ironPin = cyl(ironArm, 0.35, 5, "z", M.hinge, 36, 15, 46);
+  cyl(ironArm, 0.9, 0.8, "z", M.hinge, 36, 15, 44.4);                            // pivot hub, on the iron servo
+  box(ironArm, 3.4, 0.5, 4, M.alu, 36, 14.75, 44);                               // arm
+  box(ironArm, 0.3, 1, 4, M.alu, 39.1, 15.25, 44);                               // plate mount
+  const iron = unit("iron");
+  box(iron, 0.6, 8, 5, M.alu, 40.1, 15, 43.5);                                   // iron plate (swung up)
+  box(iron, 0.7, 6, 4, M.heater, 39.4, 16, 44);                                  // PTC heater
+  box(iron, 0.3, 0.5, 0.5, M.yellow, 39.1, 18.5, 45.7);                          // CHANGE 5: thermistor
+
+  // ---------- comparison: two 14-inch MacBook Pros
+  const macs = new THREE.Group(); scene.add(macs);
+  box(macs, 31.3, 1.55, 22.1, M.mac, 1.7, 0, 30);
+  box(macs, 31.3, 1.55, 22.1, M.mac, 33.3, 0, 30);
+
+  // ---------- motion script: each move is a rigid motion of one or more units over a slice of t
+  const P = Math.PI;
+  const moves = [];
+  const mv = (o) => moves.push(o);
+  mv({ u: ["clothes"], type: "scale", s: [0.001, 0.001, 0.001], pivot: "center", t: [0, 0.04] });
+  mv({ u: ["shirtFlat"], type: "scale", s: [0.001, 0.001, 0.001], pivot: "center", t: [0.005, 0.045] });
+  mv({ u: ["shirtOut"], type: "scale", s: [0.001, 0.001, 0.001], pivot: "center", t: [0.01, 0.05] });
+  mv({ u: ["bin"], type: "scale", s: [1, 0.02, 1], pivot: [33, 5, 12.5], t: [0.04, 0.08] });
+  for (let i = 0; i < 4; i++) {
+    const d = i * 0.008;
+    mv({ u: ["pole" + i], type: "scale", s: [1, 0.34, 1], pivot: [0, 5, 0], t: [0.07, 0.1] });
+    mv({ u: ["pole" + i], type: "rot", axis: "z", angle: P / 2, pivot: "center", t: [0.1 + d, 0.125 + d] });
+    mv({ u: ["pole" + i], type: "to", min: [51.6, 0.6 + (i >> 1) * 0.72, 7.5 + (i & 1) * 0.72], lift: 8, t: [0.125 + d, 0.16 + d] });
+  }
+  mv({ u: ["rowServo0"], type: "to", min: [52, 0.6, 1.2], lift: 10, t: [0.12, 0.17] });
+  mv({ u: ["rowServo1"], type: "to", min: [56.6, 0.6, 1.2], lift: 10, t: [0.13, 0.18] });
+  mv({ u: ["pileTray"], type: "scale", s: [0.295, 0.2, 0.333], pivot: "center", t: [0.16, 0.19] });
+  mv({ u: ["pileTray"], type: "to", min: [51.3, 0.6, 9.3], lift: 9, t: [0.19, 0.23] });
+  mv({ u: ["xcar", "zAssy", "iron", "ironArm"], type: "by", d: [-26, 0, 0], t: [0.23, 0.27] });
+  mv({ u: ["iron"], type: "rot", axis: "z", angle: -P / 2, pivot: "center", t: [0.27, 0.31] });
+  mv({ u: ["iron"], type: "to", min: [51.4, 2.8, 7.4], lift: 14, t: [0.31, 0.35] });
+  mv({ u: ["ironArm"], type: "to", min: [59.8, 2.8, 7.4], lift: 14, t: [0.33, 0.37] });
+  mv({ u: ["zAssy"], type: "rot", axis: "z", angle: -P / 2, pivotMesh: headMesh, t: [0.37, 0.42] });
+  mv({ u: ["zAssy"], type: "to", min: [8.6, 0.6, 14.6], lift: 10, t: [0.42, 0.48] });
+  mv({ u: ["beam", "xcar"], type: "to", anchor: beamBar, min: [3, 0.6, 12.6], lift: 12, t: [0.48, 0.55] });
+  mv({ u: ["legBL"], type: "rot", axis: "x", angle: -P / 2, pivot: [1, 36, 1], t: [0.55, 0.6] });
+  mv({ u: ["legFL"], type: "rot", axis: "x", angle: P / 2, pivot: [1, 36, 96], t: [0.55, 0.6] });
+  mv({ u: ["legBR"], type: "rot", axis: "x", angle: -P / 2, pivot: [65, 36, 1], t: [0.56, 0.61] });
+  mv({ u: ["legFR"], type: "rot", axis: "x", angle: P / 2, pivot: [65, 36, 96], t: [0.56, 0.61] });
+  mv({ u: ["railFL", "legFL"], type: "rot", axis: "y", angle: -P, pivot: [0, 38, 48.2], t: [0.6, 0.65] });
+  mv({ u: ["railFR", "legFR"], type: "rot", axis: "y", angle: P, pivot: [66, 38, 48.2], t: [0.61, 0.66] });
+  mv({ u: ["railBL", "railFL", "legBL", "legFL"], type: "rot", axis: "y", angle: P / 2, pivot: "center", t: [0.66, 0.7] });
+  mv({ u: ["railBL", "railFL", "legBL", "legFL"], type: "to", min: [1.6, 0.6, 0.6], lift: 10, t: [0.7, 0.75] });
+  mv({ u: ["railBR", "railFR", "legBR", "legFR"], type: "rot", axis: "y", angle: P / 2, pivot: "center", t: [0.68, 0.72] });
+  mv({ u: ["railBR", "railFR", "legBR", "legFR"], type: "to", min: [1.6, 0.6, 6.6], lift: 10, t: [0.72, 0.78] });
+  mv({ u: ["row3"], type: "rot", axis: "x", angle: -P, pivot: [33, LIFT + 0.65, 66.33], t: [0.78, 0.83] });
+  mv({ u: ["row2", "row3"], type: "rot", axis: "x", angle: -P, pivot: [33, LIFT + 0.975, 45.67], t: [0.83, 0.88] });
+  mv({ u: ["row1", "row2", "row3"], type: "by", d: [0, 5 - LIFT, -22.835], lift: 12, t: [0.88, 0.93] });
+  mv({ u: ["bedRail0"], type: "rot", axis: "y", angle: P / 2, pivot: "center", t: [0.92, 0.94] });
+  mv({ u: ["bedRail1"], type: "rot", axis: "y", angle: P / 2, pivot: "center", t: [0.92, 0.94] });
+  mv({ u: ["base"], type: "by", d: [0, 14, 0], t: [0.925, 0.94] });
+  mv({ u: ["base"], type: "rot", axis: "x", angle: P, pivot: "center", t: [0.94, 0.955] });
+  mv({ u: ["base"], type: "to", min: [6, 7, 2.35], lift: 3, t: [0.955, 0.975] });
+  mv({ u: ["bedRail0"], type: "to", min: [2, 7, 0.35], lift: 8, t: [0.96, 0.985] });
+  mv({ u: ["bedRail1"], type: "to", min: [2, 7, 22.75], lift: 8, t: [0.97, 0.99] });
+
+  // solve pivots and targets once, in time order
+  moves.sort((a, b) => a.t[0] - b.t[0]);
+  const cur = {};
+  for (const n in units) cur[n] = new THREE.Matrix4();
+  const tmpBox = new THREE.Box3();
+  function setUnits(mats) { for (const n in units) units[n].matrix.copy(mats[n]); model.updateMatrixWorld(true); }
+  for (const m of moves) {
+    setUnits(cur);
+    const box3 = new THREE.Box3();
+    if (m.anchor) box3.setFromObject(m.anchor);
+    else for (const n of m.u) box3.union(tmpBox.setFromObject(units[n]));
+    let p = null;
+    if (m.pivotMesh) p = new THREE.Box3().setFromObject(m.pivotMesh).getCenter(new THREE.Vector3());
+    else if (m.pivot === "center") p = box3.getCenter(new THREE.Vector3());
+    else if (m.pivot) p = new THREE.Vector3().fromArray(m.pivot);
+    if (m.type === "rot") {
+      const fn = { x: "makeRotationX", y: "makeRotationY", z: "makeRotationZ" }[m.axis];
+      m.mat = (f, out) => {
+        const r = new THREE.Matrix4()[fn](m.angle * f);
+        return out.makeTranslation(p.x, p.y, p.z).multiply(r).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
+      };
+    } else if (m.type === "scale") {
+      m.mat = (f, out) => {
+        const s = new THREE.Matrix4().makeScale(1 + (m.s[0] - 1) * f, 1 + (m.s[1] - 1) * f, 1 + (m.s[2] - 1) * f);
+        return out.makeTranslation(p.x, p.y, p.z).multiply(s).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
+      };
+    } else {
+      const d = m.type === "by" ? new THREE.Vector3().fromArray(m.d) : new THREE.Vector3().fromArray(m.min).sub(box3.min);
+      const lift = m.lift || 0;
+      m.mat = (f, out) => out.makeTranslation(d.x * f, d.y * f + lift * Math.sin(Math.PI * f), d.z * f);
+    }
+    const full = m.mat(1, new THREE.Matrix4());
+    for (const n of m.u) cur[n].premultiply(full);
+  }
+
+  const ease = (t, r) => { let s = (t - r[0]) / (r[1] - r[0]); s = s < 0 ? 0 : s > 1 ? 1 : s; return s * s * (3 - 2 * s); };
+  const scratch = new THREE.Matrix4();
+  const acc = {};
+  for (const n in units) acc[n] = new THREE.Matrix4();
+  let ironDown = 0;
+  function pose(t) {
+    for (const n in units) acc[n].identity();
+    for (const m of moves) {
+      const f = ease(t, m.t);
+      if (f <= 0) continue;
+      m.mat(f, scratch);
+      for (const n of m.u) acc[n].premultiply(scratch);
+    }
+    const down = ironDown * (1 - ease(t, [0, 0.03]));                     // show the iron in its working position
+    if (down > 0) {
+      const p = new THREE.Vector3(36, 15, 46);
+      scratch.makeTranslation(p.x, p.y, p.z).multiply(new THREE.Matrix4().makeRotationZ(-P / 2 * down)).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
+      for (const n of ["iron", "ironArm"]) acc[n].premultiply(scratch);
+    }
+    setUnits(acc);
+    cable.visible = t < 0.03;
+    cords.visible = t < 0.16;
+  }
+
+  // ---------- measured boxes for framing and dimensions
+  pose(0);
+  const B0 = new THREE.Box3();
+  for (const ch of model.children) if (ch !== units.brick && ch !== cable && ch !== cords) B0.union(tmpBox.setFromObject(ch));
+  pose(1);
+  const B1 = new THREE.Box3().setFromObject(shell);
+  for (const r of [...rowU, base, ...bedRail]) B1.union(tmpBox.setFromObject(r));
+  B1.min.x = Math.max(B1.min.x, 1); B1.max.z = Math.min(B1.max.z, 25); // clamp to the tray footprint
+  const BM = new THREE.Box3().setFromObject(macs).union(B1);
+  const sz0 = B0.getSize(new THREE.Vector3()), sz1 = B1.getSize(new THREE.Vector3());
+  const R = (v) => Math.round(v);
+  const H = (v) => Math.round(v * 2) / 2;                                        // packed height to the nearest half
+  const setupTxt = `${R(sz0.z)} × ${R(sz0.x)} × ${R(sz0.y)} cm`;
+  const packedTxt = `${R(sz1.x)} × ${R(sz1.z)} × ${H(sz1.y)} cm`;
+  document.getElementById("dSetup").firstChild.nodeValue = setupTxt;
+  document.getElementById("dPacked").firstChild.nodeValue = packedTxt;
+  document.getElementById("h1").textContent = `Packed, it's a ${packedTxt.replace(" cm", "")} cm slab`;
+  document.getElementById("dVol").firstChild.nodeValue = `${(R(sz1.x) * R(sz1.z) * H(sz1.y) / 1000).toFixed(1)} L`;
+
+  // ---------- dimension lines + labels
+  const dimMat = new THREE.LineBasicMaterial({ color: 0x0d7f76, transparent: true, opacity: 1 });
+  function dimLine(a, b, tickDir) {
+    const g = new THREE.Group();
+    const A = new THREE.Vector3(...a), Bv = new THREE.Vector3(...b), T = new THREE.Vector3(...tickDir);
+    const seg = (p, q) => g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, q]), dimMat));
+    seg(A, Bv);
+    seg(A.clone().sub(T), A.clone().add(T));
+    seg(Bv.clone().sub(T), Bv.clone().add(T));
+    scene.add(g);
+    return g;
+  }
+  const off = 3;
+  const packedDims = [
+    dimLine([B1.min.x, 0.05, B1.max.z + off], [B1.max.x, 0.05, B1.max.z + off], [0, 0, 1]),
+    dimLine([B1.max.x + off, 0.05, B1.min.z], [B1.max.x + off, 0.05, B1.max.z], [1, 0, 0]),
+    dimLine([B1.max.x + off, 0, B1.max.z + off], [B1.max.x + off, B1.max.y, B1.max.z + off], [1, 0, 0])
+  ];
+  const setupDims = [
+    dimLine([B0.min.x - 5, 0.05, B0.min.z], [B0.min.x - 5, 0.05, B0.max.z], [1, 0, 0]),
+    dimLine([B0.min.x, 0.05, B0.max.z + 5], [B0.max.x, 0.05, B0.max.z + 5], [0, 0, 1]),
+    dimLine([B0.max.x + 5, 0, B0.max.z + 5], [B0.max.x + 5, B0.max.y, B0.max.z + 5], [1, 0, 0])
+  ];
+  const labels = [];
+  function label(text, pos, group, cls) {
+    const el = document.createElement("div");
+    el.className = "dim" + (cls ? " " + cls : "");
+    el.textContent = text;
+    el.style.opacity = "0";
+    labelsEl.appendChild(el);
+    labels.push({ el, pos: new THREE.Vector3(...pos), group });
+  }
+  label(`${R(sz1.x)} cm`, [(B1.min.x + B1.max.x) / 2, 0.05, B1.max.z + off], "packed");
+  label(`${R(sz1.z)} cm`, [B1.max.x + off, 0.05, (B1.min.z + B1.max.z) / 2], "packed");
+  label(`${H(sz1.y)} cm`, [B1.max.x + off, B1.max.y / 2, B1.max.z + off], "packed");
+  label("2 × MacBook Pro 14 in", [33, 1.6, 41], "macs", "soft");
+  label(`${R(sz0.z)} cm deep`, [B0.min.x - 5, 0.05, (B0.min.z + B0.max.z) / 2], "setup");
+  label(`${R(sz0.x)} cm wide`, [(B0.min.x + B0.max.x) / 2, 0.05, B0.max.z + 5], "setup");
+  label(`${R(sz0.y)} cm tall`, [B0.max.x + 5, B0.max.y / 2, B0.max.z + 5], "setup");
+
+  // numbered markers for the five changes
+  [["1", [41, 19, 46]], ["2", [0.8, 4, 46.7]], ["2", [0.8, 4, 67.3]], ["2", [19, 3.6, 56]], ["2", [47, 3.6, 56]], ["3", [49, 17, 24.3]], ["4", [50, 7.5, 93]], ["6", [33, 52, 45]], ["7", [61, 1.3, 87]],
+   ["5", [3.7, 39.8, 40.7]], ["5", [3.6, 37.4, 36.5]], ["5", [34.5, 19.2, 42]], ["5", [65.7, 2.6, 17]]].forEach(([n, p]) => label(n, p, "chg", "mark"));
+
+  // ---------- steps
+  const STEPS = [
+    { r: [0, 0.23], title: "Empty and collapse the bin", text: "Clothes out, fabric walls drop, poles fold, and the two row servos and laundry tray go into the end pocket. The power supply travels separately." },
+    { r: [0.23, 0.37], title: "Park the head and take off the iron", text: "The head drives to the left end of the beam. The iron plate comes off its arm, and both lie flat in the end pocket." },
+    { r: [0.37, 0.48], title: "Lay the Z column down", text: "Column, claw head and Z motor tip over and drop into the gantry strip." },
+    { r: [0.48, 0.55], title: "Lift off the X beam", text: "Thumbscrews out; the beam and its motor sit in front of the side-frame strip." },
+    { r: [0.55, 0.66], title: "Fold the legs and rails", text: "Each leg folds up under its rail, and each rail folds in half at the mid hinge after the cam levers slacken the belts." },
+    { r: [0.66, 0.78], title: "Drop the side frames in", text: "Both folded frames turn and lie in the back strip with their motors still attached." },
+    { r: [0.78, 0.88], title: "Fold the bed", text: "Unplug the bed, then fold the front row over the middle and both over the back row into a 2 cm stack." },
+    { r: [0.88, 0.93], title: "Close the lid", text: "The stack drops onto the tray and the two latches close." },
+    { r: [0.93, 1], title: "Strap the bed base on top", text: "The base, with the two side-flap servos, turns over and lies on the lid between the two bed rails." }
+  ];
+  const stepsEl = document.getElementById("steps");
+  STEPS.forEach((s, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<button type="button"><span class="n">${i + 1}</span><span class="st"></span><span class="sd"></span></button>`;
+    li.querySelector(".st").textContent = s.title;
+    li.querySelector(".sd").textContent = s.text;
+    li.querySelector("button").addEventListener("click", () => animateTo(s.r[1]));
+    stepsEl.appendChild(li);
+  });
+
+  // ---------- camera orbit
+  let az = 0.72, el = 0.5, zoom = 1, aspect = 1.6;
+  const c0 = B0.getCenter(new THREE.Vector3()), c1 = BM.getCenter(new THREE.Vector3());
+  c0.y *= 0.8;
+  const fovR = THREE.MathUtils.degToRad(34);
+  const r0 = 0.5 * B0.getSize(new THREE.Vector3()).length() / Math.sin(fovR / 2) * 0.98;
+  const r1 = 0.5 * BM.getSize(new THREE.Vector3()).length() / Math.sin(fovR / 2) * 0.84;
+  const tgt = new THREE.Vector3();
+  function placeCamera() {
+    const k = ease(T, [0, 1]);
+    tgt.lerpVectors(c0, c1, k);
+    const fit = Math.max(1, 1.45 / aspect);
+    const r = (r0 + (r1 - r0) * k) * zoom * fit;
+    camera.position.set(tgt.x + r * Math.cos(el) * Math.sin(az), tgt.y + r * Math.sin(el), tgt.z + r * Math.cos(el) * Math.cos(az));
+    camera.lookAt(tgt);
+  }
+  const pts = new Map();
+  let pinch0 = 0, zoom0 = 1;
+  canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom0 = zoom; } });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const prev = pts.get(e.pointerId);
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) {
+      az -= (e.clientX - prev[0]) * 0.008;
+      el = Math.min(1.45, Math.max(0.06, el + (e.clientY - prev[1]) * 0.006));
+    } else if (pts.size === 2 && pinch0) {
+      const [a, b] = [...pts.values()];
+      zoom = Math.min(2.4, Math.max(0.35, zoom0 * pinch0 / Math.hypot(a[0] - b[0], a[1] - b[1])));
+    }
+    dirty = true;
+  });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; };
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom = Math.min(2.4, Math.max(0.35, zoom * Math.exp(e.deltaY * 0.0012))); dirty = true; }, { passive: false });
+
+  // ---------- state + UI
+  let T = 1, target = null, dirty = true, last = performance.now();
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const slider = document.getElementById("t");
+  const playBtn = document.getElementById("play"), playText = document.getElementById("playText"), playIcon = document.getElementById("playIcon");
+  const chip = document.getElementById("chip"), hudName = document.getElementById("hudName");
+  const insideBox = document.getElementById("inside"), macsBox = document.getElementById("macs");
+  const goSetup = document.getElementById("goSetup"), goPacked = document.getElementById("goPacked");
+  const DURATION = 14;
+
+  function animateTo(x) {
+    if (reduce.matches) { target = null; setT(x); return; }
+    target = x; syncButtons();
+  }
+  function syncButtons() {
+    const playing = target !== null;
+    playText.textContent = playing ? "Pause" : (T > 0.5 ? "Unfold" : "Fold");
+    playIcon.setAttribute("d", playing ? "M2 1 H4 V9 H2 Z M6 1 H8 V9 H6 Z" : "M2 1 L9 5 L2 9 Z");
+    goSetup.setAttribute("aria-pressed", String(T <= 0.001));
+    goPacked.setAttribute("aria-pressed", String(T >= 0.999));
+  }
+  playBtn.addEventListener("click", () => { if (target !== null) { target = null; syncButtons(); } else animateTo(T > 0.5 ? 0 : 1); });
+  slider.addEventListener("input", () => { target = null; setT(slider.value / 1000); });
+  goSetup.addEventListener("click", () => animateTo(0));
+  goPacked.addEventListener("click", () => animateTo(1));
+  insideBox.addEventListener("change", applyInside);
+  const ironBox = document.getElementById("ironBox"), marksBox = document.getElementById("marks");
+  ironBox.addEventListener("change", () => {
+    const go = ironBox.checked ? 1 : 0;
+    if (go && T > 0.001) { target = null; setT(0); }                      // only makes sense when set up
+    if (reduce.matches) { ironDown = go; setT(T); return; }
+    const from = ironDown, t0 = performance.now();
+    (function step(now) {
+      const f = Math.min(1, Math.max(0, (now - t0) / 700));
+      ironDown = from + (go - from) * f * f * (3 - 2 * f); setT(T);
+      if (f < 1 && ironBox.checked === !!go) requestAnimationFrame(step);
+    })(t0);
+  });
+  marksBox.addEventListener("change", () => setT(T));
+  macsBox.addEventListener("change", () => { setT(T); });
+
+  function applyInside() {
+    const on = insideBox.checked;
+    for (const m of [M.trayWall, M.core, M.skinMid, M.skinSide, M.shirtA]) {
+      m.transparent = on; m.opacity = on ? 0.22 : 1; m.depthWrite = !on; m.needsUpdate = true;
+    }
+    dirty = true;
+  }
+
+  const stepLis = [...stepsEl.children];
+  function setT(x) {
+    T = Math.min(1, Math.max(0, x));
+    pose(T);
+    slider.value = String(Math.round(T * 1000));
+    let idx = STEPS.findIndex((s) => T > s.r[0] && T <= s.r[1]);
+    if (T <= 0.001) { chip.textContent = "Set up"; hudName.textContent = "Ready to flatten, iron and fold"; idx = -1; }
+    else if (T >= 0.999) { chip.textContent = "Packed"; hudName.textContent = "Closed and latched"; }
+    else { chip.textContent = `Step ${idx + 1} of 9`; hudName.textContent = STEPS[idx].title; }
+    stepLis.forEach((li, i) => {
+      li.classList.toggle("now", i === idx && T < 0.999);
+      li.classList.toggle("done", T >= STEPS[i].r[1] - 1e-6);
+    });
+    const vp = ease(T, [0.95, 1]), vs = 1 - ease(T, [0, 0.05]);
+    const vm = macsBox.checked ? ease(T, [0.94, 0.995]) : 0;
+    packedDims.forEach((g) => (g.visible = vp > 0.02));
+    setupDims.forEach((g) => (g.visible = vs > 0.02));
+    macs.visible = vm > 0.01;
+    M.mac.opacity = 0.55 * vm;
+    for (const l of labels) l.vis = l.group === "packed" ? vp : l.group === "setup" ? vs : l.group === "chg" ? (marksBox.checked ? vs : 0) : vm;
+    syncButtons();
+    dirty = true;
+  }
+
+  // ---------- theme + resize
+  function applyTheme() {
+    renderer.setClearColor(new THREE.Color(css("--stage")), 1);
+    dimMat.color.set(css("--accent"));
+    makeGrid();
+    dirty = true;
+  }
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  function resize() {
+    const w = stageEl.clientWidth, h = stageEl.clientHeight;
+    if (!w || !h) return;
+    aspect = w / h;
+    renderer.setSize(w, h, false);
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    dirty = true;
+  }
+  new ResizeObserver(resize).observe(stageEl);
+
+  const v = new THREE.Vector3();
+  function updateLabels() {
+    const w = stageEl.clientWidth, h = stageEl.clientHeight;
+    for (const l of labels) {
+      v.copy(l.pos).project(camera);
+      const show = l.vis > 0.02 && v.z < 1;
+      l.el.style.opacity = show ? String(l.vis) : "0";
+      if (show) l.el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -50%)`;
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (target !== null) {
+      const dir = Math.sign(target - T);
+      let nt = T + dir * dt / DURATION;
+      if ((dir > 0 && nt >= target) || (dir < 0 && nt <= target) || dir === 0) { nt = target; target = null; }
+      setT(nt);
+    }
+    if (dirty) {
+      placeCamera();
+      renderer.render(scene, camera);
+      updateLabels();
+      dirty = false;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  applyTheme();
+  resize();
+  setT(0);
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
