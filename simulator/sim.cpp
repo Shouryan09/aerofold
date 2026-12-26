@@ -49,7 +49,7 @@ static void line(const std::string&l){
     // Stowed iron and arm: 34 mm above the claw tips, reaching 45 mm toward the pile
     if(AEROFOLD_MODEL==2) for(int i=0;i<=100;i++){ float t=i/100.0f, py=gy+(y-gy)*t, pz=gz+(z-gz)*t;
       if(py-5<BIN_WALL_Y && py+45>BIN_WALL_Y && pz+34<170-BED_TOP){ violation("iron hits the bin wall: "+l); break; } }
-    // A folded packet hangs 91 mm below the claw and must clear the bin wall
+    // A folded packet hangs at most 91 mm below the claw (75 mm when held by the neck end) and must clear the bin wall
     if(held && heldFrom==HALF && (gy-BIN_WALL_Y)*(y-BIN_WALL_Y)<0 && std::min(gz,z)-91<170-BED_TOP) violation("packet hits the bin wall");
     // 360 mm column: spans 67-427 mm above the claw tips; its carriage sits 370-406 mm above the table
     { float tip=z+BED_TOP; if(tip+427<406 || tip+67>370) violation("Z column leaves its carriage"); }
@@ -79,7 +79,7 @@ bool ledcWrite(int pin,uint32_t duty){
     if(d==CLAW_CLOSED){
       if(g==PILE && pile && gy==PICK.y && gz<pileTop(gx)){ if(missGrabs-->0) return true; held=true; heldFrom=PILE; pile--; }
       else if(g==F4 && gz<10 && fabs(gy-(HINGE_BIN_ROW_Y+15))<2){ if(!pressed) violation("book fold before the side creases were pressed"); held=true; heldFrom=F4; dabs[0]=dabs[1]=0; pressed=false; }
-      else if(g==HALF && gz<10 && fabs(gy-(PACKET_MID_Y+12))<2){ held=!slip; heldFrom=HALF; }
+      else if(g==HALF && gz<10 && fabs(gy-NECK_GRIP_Y)<2){ held=!slip; heldFrom=HALF; }
     } else if(held){ held=false;
       if(heldFrom==PILE){ if(gz>10||gy!=PICK.layEndY) violation("garment dropped, not laid"); g=BED; trace+='L'; }
       else if(heldFrom==F4){ if(gy<HINGE_PILE_ROW_Y-25) violation("bad book fold"); g=HALF; trace+='H'; }
