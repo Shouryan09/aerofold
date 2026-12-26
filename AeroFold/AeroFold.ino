@@ -94,7 +94,10 @@ struct PickZone {
   float layEndY;       // where the claw lets go
 };
 #if LAYOUT == PILE_AT_FAR_END
-const PickZone PICK = {100, 500, 915, 0, 850, 310};   // laundry tray floor level with the bed
+// layEndY: the neck must stop near the edge of the bin-side row. When that row turns over,
+// the neck then lands at the far edge of the packet, where binGarment() grips it.
+// Not below 285: the folding head reaches 25 mm past the claw, and the bin wall is at 242.
+const PickZone PICK = {100, 500, 915, 0, 850, 285};   // laundry tray floor level with the bed
 #else
 const PickZone PICK = {380, 510, 150, BIN_FLOOR_Z, 280, 780};
 #endif
@@ -527,8 +530,15 @@ bool bookFold() {
 }
 
 // STEP 8. Carry the packet to the bin and lay it on the stack.
+// Grip the neck end, not the half-fold crease. Held by the crease, the collar and hem
+// folds hang at the bottom and can drop open. At the neck end the claw pinches both
+// halves together: the neck, the collar fold, the hem fold and the side flaps. The
+// half fold hangs closed at the bottom.
+// 28 mm in from the edge, because the neck lands about 20 mm short of it.
+const float NECK_GRIP_Y = HINGE_PILE_ROW_Y - 28;
+
 bool binGarment() {
-  TRY(travelTo(BED_CENTER_X, PACKET_MID_Y + 12));                       // over new crease
+  TRY(travelTo(BED_CENTER_X, NECK_GRIP_Y));                             // over the neck end
   TRY(moveZ(3));
   TRY(closeClaw());                                                     // CLAW SERVO: grip
   TRY(moveZ(Z_TRAVEL));
@@ -539,7 +549,7 @@ bool binGarment() {
   float stackTop = BIN_FLOOR_Z + garmentsInBin * PACKET_THICK;
   float startY = BIN_WALL_Y - 17;
   TRY(travelTo(FOLDED_X, startY));                                      // X + Y MOTORS
-  TRY(moveZ(min(stackTop + HALF_PACKET_L + 5, Z_TRAVEL)));              // Z: hem touches stack
+  TRY(moveZ(min(stackTop + HALF_PACKET_L + 5, Z_TRAVEL)));              // Z: half fold touches stack
   // Bring the stowed iron inside the bin wall before going any lower
   TRY(moveTo(FOLDED_X, BIN_WALL_Y - IRON_FRONT - 7, posZ, F_DRAG));     // Y MOTORS
   TRY(moveTo(FOLDED_X, startY - 95, stackTop + PACKET_THICK, F_DRAG));  // Y + Z: lay it down
